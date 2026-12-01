@@ -193,8 +193,7 @@ class _EditorStageState extends State<_EditorStage> {
               playVideo: true,
               videoPaused: st.videoPaused,
               videoMuted: st.videoMuted,
-              playhead: widget.playhead,
-              showAllLayers: true),
+              playhead: widget.playhead),
           if (st.removingBackground)
             Positioned.fill(
               child: Container(
