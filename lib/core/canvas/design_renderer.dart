@@ -24,15 +24,99 @@ void paintDesign(
   ImageLookup images, {
   FilterQuality imageQuality = FilterQuality.medium,
 }) {
+  paintDesignBackground(canvas, n, design, images, imageQuality: imageQuality);
+  paintDesignElements(canvas, n, design, images, imageQuality: imageQuality);
+}
+
+/// Paints only the background (gradient or poster image) of [design].
+void paintDesignBackground(
+  Canvas canvas,
+  double n,
+  DesignModel design,
+  ImageLookup images, {
+  FilterQuality imageQuality = FilterQuality.medium,
+}) {
   _paintBackground(canvas, n, design, images, imageQuality);
-  // When a template has a background picture, non-text template layers
-  // (shapes/images) are already part of that picture, so skip them to avoid
-  // drawing them twice. Text layers are always drawn live so customers can
-  // edit them.
-  final hasPicture = images(design.bi) != null;
-  for (final e in design.els) {
-    if (hasPicture && e.fromTemplate && !e.isText) continue;
-    _paintElement(canvas, n, e, images, imageQuality);
+}
+
+/// Paints only the foreground layers (text, shapes, customer images) of [design].
+///
+/// When [videoSeconds] is non-null, timed text layers appear and animate
+/// according to their `startSeconds` / `endSeconds` / `reveal` settings,
+/// matching the Creator app's video timeline. [alwaysShowIndex] keeps the
+/// currently selected element visible while editing.
+void paintDesignElements(
+  Canvas canvas,
+  double n,
+  DesignModel design,
+  ImageLookup images, {
+  FilterQuality imageQuality = FilterQuality.medium,
+  double? videoSeconds,
+  int alwaysShowIndex = -1,
+  /// Editor mode: draw every layer. Layers that are not active at
+  /// [videoSeconds] are drawn faded instead of being hidden.
+  bool showAllLayers = false,
+}) {
+  // For static image templates, non-text template layers (shapes/images) are
+  // already baked into the background picture, so skip them to avoid drawing
+  // them twice. For video templates, layers are NOT baked into the video, so
+  // draw all layers (text, shapes, images) live on top.
+  final hasStaticPicture = !design.hasVideo && images(design.bi) != null;
+  for (var i = 0; i < design.els.length; i++) {
+    final e = design.els[i];
+    if (hasStaticPicture && e.fromTemplate && !e.isText) continue;
+    if (videoSeconds != null && e.isTimed && i != alwaysShowIndex) {
+      final frame = _elementFrameAt(e, videoSeconds);
+      if (!frame.visible) {
+        if (!showAllLayers) continue;
+        canvas.saveLayer(null,
+            Paint()..color = const Color.fromRGBO(255, 255, 255, .35));
+        _paintElement(canvas, n, e, images, imageQuality);
+        canvas.restore();
+        continue;
+      }
+      _paintElement(canvas, n, e, images, imageQuality,
+          textOpacity: frame.opacity, revealedChars: frame.revealedChars);
+    } else {
+      _paintElement(canvas, n, e, images, imageQuality);
+    }
+  }
+}
+
+const double _kRevealSeconds = 1.2;
+
+class _TextFrame {
+  const _TextFrame({required this.visible, this.opacity = 1, this.revealedChars});
+  final bool visible;
+  final double opacity;
+  final int? revealedChars;
+}
+
+_TextFrame _elementFrameAt(DesignElement e, double seconds) {
+  if (seconds < e.startSeconds) return const _TextFrame(visible: false);
+  if (e.endSeconds > 0 && seconds >= e.endSeconds) {
+    return const _TextFrame(visible: false);
+  }
+  if (!e.isText || e.reveal == TextReveal.none) {
+    return const _TextFrame(visible: true);
+  }
+  final progress =
+      ((seconds - e.startSeconds) / _kRevealSeconds).clamp(0.0, 1.0).toDouble();
+  switch (e.reveal) {
+    case TextReveal.none:
+      return const _TextFrame(visible: true);
+    case TextReveal.fade:
+      return _TextFrame(visible: true, opacity: progress);
+    case TextReveal.typewriter:
+      return _TextFrame(
+          visible: true, revealedChars: (progress * e.text.length).ceil());
+    case TextReveal.words:
+      final words = RegExp(r'\S+').allMatches(e.text).toList();
+      if (words.isEmpty) return const _TextFrame(visible: true, revealedChars: 0);
+      final shown = math.max(1, (progress * words.length).ceil());
+      return _TextFrame(
+          visible: true,
+          revealedChars: words[math.min(shown, words.length) - 1].end);
   }
 }
 
@@ -83,8 +167,10 @@ void _paintElement(
   double n,
   DesignElement e,
   ImageLookup images,
-  FilterQuality imageQuality,
-) {
+  FilterQuality imageQuality, {
+  double textOpacity = 1,
+  int? revealedChars,
+}) {
   final box = ElementGeometry.boxOf(e, n);
   canvas.save();
   canvas.translate(box.center.dx, box.center.dy);
@@ -92,7 +178,8 @@ void _paintElement(
   canvas.translate(-box.width / 2, -box.height / 2);
   switch (e.kind) {
     case ElementKind.text:
-      _paintText(canvas, n, e, box.width);
+      _paintText(canvas, n, e, box.width,
+          opacity: textOpacity, revealedChars: revealedChars);
       break;
     case ElementKind.shape:
       _paintShape(canvas, e, box);
@@ -104,21 +191,34 @@ void _paintElement(
   canvas.restore();
 }
 
-void _paintText(Canvas canvas, double n, DesignElement e, double boxWidth) {
+void _paintText(
+  Canvas canvas,
+  double n,
+  DesignElement e,
+  double boxWidth, {
+  double opacity = 1,
+  int? revealedChars,
+}) {
   final fs = e.size * n / 400;
+  final color = opacity >= 1
+      ? e.color
+      : e.color.withOpacity((e.color.opacity * opacity).clamp(0.0, 1.0));
   final style = TextStyle(
     fontFamily: GoogleFontsService.resolve(e.font, bold: e.bold),
     fontFamilyFallback: _devanagari,
     fontSize: fs,
     fontWeight: e.bold ? FontWeight.w700 : FontWeight.w400,
     fontStyle: e.italic ? FontStyle.italic : FontStyle.normal,
-    color: e.color,
+    color: color,
     height: 1.15,
     leadingDistribution: TextLeadingDistribution.even,
     decoration: e.underline ? TextDecoration.underline : TextDecoration.none,
-    decorationColor: e.color,
+    decorationColor: color,
   );
-  final lines = e.text.split('\n');
+  final shown = revealedChars == null
+      ? e.text
+      : e.text.substring(0, revealedChars.clamp(0, e.text.length));
+  final lines = shown.split('\n');
   for (var j = 0; j < lines.length; j++) {
     final tp = TextPainter(
       text: TextSpan(text: lines[j].isEmpty ? ' ' : lines[j], style: style),
@@ -268,57 +368,38 @@ void paintGuide(Canvas canvas, double n) {
       Paint()..color = const Color(0xFFED0707));
 }
 
-/// Free-download watermark: tiled diagonal text + corner badge.
+/// Free-download watermark: very light text tucked into the four corners.
 void paintWatermark(Canvas canvas, double n) {
-  TextPainter tp(String text, double size, FontWeight weight, Color color,
-      {List<Shadow>? shadows}) {
-    return TextPainter(
-      text: TextSpan(
-          text: text,
-          style: TextStyle(
-              fontFamily: 'Poppins',
-              fontSize: size,
-              fontWeight: weight,
-              color: color,
-              height: 1,
-              leadingDistribution: TextLeadingDistribution.even,
-              shadows: shadows)),
-      textDirection: TextDirection.ltr,
-    )..layout();
-  }
-
-  // Scale chrome with canvas size (1080 baseline → 2160 at 100% quality).
   final s = n / 1080;
+  final mark = TextPainter(
+    text: TextSpan(
+      text: 'Midas’s Touch',
+      style: TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: 28 * s,
+        fontWeight: FontWeight.w600,
+        color: const Color.fromRGBO(255, 255, 255, .30),
+        height: 1,
+        leadingDistribution: TextLeadingDistribution.even,
+        shadows: [
+          Shadow(
+            color: const Color.fromRGBO(0, 0, 0, .14),
+            blurRadius: 3 * s,
+          ),
+        ],
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
 
-  // Lighter diagonal watermark so the design stays readable.
-  canvas.saveLayer(Rect.fromLTWH(0, 0, n, n),
-      Paint()..color = const Color.fromRGBO(255, 255, 255, .14));
-  canvas.translate(n / 2, n / 2);
-  canvas.rotate(-math.pi / 6);
-  final tile = tp('Midas’s Touch', 56 * s, FontWeight.w700, const Color(0xFFFFFFFF),
-      shadows: [
-        Shadow(
-            color: const Color.fromRGBO(0, 0, 0, .28), blurRadius: 5 * s)
-      ]);
-  var row = 0;
-  for (double y = -n; y <= n; y += 260 * s, row++) {
-    for (double x = -n; x <= n; x += 440 * s) {
-      final cx = x + (row.isOdd ? 220 * s : 0);
-      tile.paint(canvas, Offset(cx - tile.width / 2, y - tile.height / 2));
-    }
+  final pad = 32 * s;
+  final corners = [
+    Offset(pad, pad),
+    Offset(n - pad - mark.width, pad),
+    Offset(pad, n - pad - mark.height),
+    Offset(n - pad - mark.width, n - pad - mark.height),
+  ];
+  for (final offset in corners) {
+    mark.paint(canvas, offset);
   }
-  canvas.restore();
-
-  canvas.save();
-  canvas.drawRRect(
-      RRect.fromRectAndRadius(
-          Rect.fromLTWH(n - 400 * s, n - 84 * s, 370 * s, 56 * s),
-          Radius.circular(28 * s)),
-      Paint()..color = const Color.fromRGBO(0, 0, 0, .55));
-  final badge = tp('Made with Midas’s Touch', 26 * s, FontWeight.w600,
-      const Color(0xFFEFBF05));
-  badge.paint(
-      canvas,
-      Offset(n - 215 * s - badge.width / 2, n - 56 * s - badge.height / 2));
-  canvas.restore();
 }

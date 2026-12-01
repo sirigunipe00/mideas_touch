@@ -13,6 +13,7 @@ class DesignModel {
     required this.bg,
     this.bi,
     this.biPath,
+    this.videoPath,
     this.sourceId,
     this.by = 'Studio Team',
     this.pm = false,
@@ -36,6 +37,11 @@ class DesignModel {
   /// Where [bi] lives in Storage (bucket `app-assets`), when it came from there.
   final String? biPath;
 
+  /// Optional background video in Storage (bucket `app-assets`).
+  final String? videoPath;
+
+  bool get hasVideo => videoPath != null && videoPath!.isNotEmpty;
+
   /// The template a saved design was made from (`user_designs.source_template_id`).
   final int? sourceId;
   final String by;
@@ -57,8 +63,10 @@ class DesignModel {
     List<Color>? bg,
     Uint8List? bi,
     String? biPath,
+    String? videoPath,
     int? sourceId,
     bool clearBi = false,
+    bool clearVideo = false,
     String? by,
     bool? pm,
     int? cost,
@@ -74,6 +82,7 @@ class DesignModel {
       bg: bg ?? this.bg,
       bi: clearBi ? null : (bi ?? this.bi),
       biPath: clearBi ? null : (biPath ?? this.biPath),
+      videoPath: clearVideo ? null : (videoPath ?? this.videoPath),
       sourceId: sourceId ?? this.sourceId,
       by: by ?? this.by,
       pm: pm ?? this.pm,

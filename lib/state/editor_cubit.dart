@@ -9,14 +9,15 @@ import '../models/design_element.dart';
 import '../models/design_model.dart';
 import '../services/background_removal.dart';
 
-enum EditorTool { designs, text, images, elements, background }
+enum EditorTool { designs, text, images, elements, layers, background }
 
 /// An undo/redo snapshot (`snap()` in the artifact).
 class EditorSnapshot {
-  const EditorSnapshot(this.bg, this.bi, this.biPath, this.els);
+  const EditorSnapshot(this.bg, this.bi, this.biPath, this.videoPath, this.els);
   final List<Color> bg;
   final Uint8List? bi;
   final String? biPath;
+  final String? videoPath;
   final List<DesignElement> els;
 }
 
@@ -30,6 +31,8 @@ class EditorState {
     this.assetQuery = '',
     this.removingBackground = false,
     this.guide = false,
+    this.videoPaused = false,
+    this.videoMuted = false,
     this.savedLabel = '',
     this.fileName = 'design',
     this.quality = 1,
@@ -47,6 +50,8 @@ class EditorState {
 
   /// Red centre guide shown while dragging.
   final bool guide;
+  final bool videoPaused;
+  final bool videoMuted;
   final String savedLabel;
   final String fileName;
   final double quality;
@@ -72,6 +77,8 @@ class EditorState {
     String? assetQuery,
     bool? removingBackground,
     bool? guide,
+    bool? videoPaused,
+    bool? videoMuted,
     String? savedLabel,
     String? fileName,
     double? quality,
@@ -86,6 +93,8 @@ class EditorState {
       assetQuery: assetQuery ?? this.assetQuery,
       removingBackground: removingBackground ?? this.removingBackground,
       guide: guide ?? this.guide,
+      videoPaused: videoPaused ?? this.videoPaused,
+      videoMuted: videoMuted ?? this.videoMuted,
       savedLabel: savedLabel ?? this.savedLabel,
       fileName: fileName ?? this.fileName,
       quality: quality ?? this.quality,
@@ -121,14 +130,17 @@ class EditorCubit extends Cubit<EditorState> {
 
   DesignModel get _d => state.design!;
 
-  EditorSnapshot _snap() => EditorSnapshot(_d.bg, _d.bi, _d.biPath, _d.els);
+  EditorSnapshot _snap() =>
+      EditorSnapshot(_d.bg, _d.bi, _d.biPath, _d.videoPath, _d.els);
 
   void _applySnap(EditorSnapshot s) => emit(state.copyWith(
       design: _d.copyWith(
           bg: s.bg,
           bi: s.bi,
           biPath: s.biPath,
+          videoPath: s.videoPath,
           clearBi: s.bi == null,
+          clearVideo: s.videoPath == null,
           els: s.els),
       selected: -1));
 
@@ -157,7 +169,34 @@ class EditorCubit extends Cubit<EditorState> {
       savedLabel: saved,
       removingBackground: false,
       guide: false,
+      videoPaused: false,
     ));
+  }
+
+  void toggleVideoPlayback() =>
+      emit(state.copyWith(videoPaused: !state.videoPaused));
+
+  void toggleVideoMute() =>
+      emit(state.copyWith(videoMuted: !state.videoMuted));
+
+  void selectElement(int index) {
+    final d = state.design;
+    if (d == null || index < 0 || index >= d.els.length) return;
+    if (d.els[index].locked) return;
+    emit(state.copyWith(selected: index, tool: null));
+  }
+
+  void updateElementAt(
+    int index,
+    DesignElement Function(DesignElement) transform,
+  ) {
+    final d = state.design;
+    if (d == null || index < 0 || index >= d.els.length) return;
+    final current = d.els[index];
+    if (current.locked) return;
+    _record();
+    final els = [...d.els]..[index] = transform(current);
+    emit(state.copyWith(design: d.copyWith(els: els)));
   }
 
   /// Sets the design shown by preview / share without touching history.
@@ -296,7 +335,7 @@ class EditorCubit extends Cubit<EditorState> {
   void setBackground(List<Color> colors) {
     _record();
     emit(state.copyWith(
-        design: _d.copyWith(bg: colors, clearBi: true)));
+        design: _d.copyWith(bg: colors, clearBi: true, clearVideo: true)));
   }
 
   /// `swap(id)`: apply another template's look to the current design.
@@ -306,17 +345,23 @@ class EditorCubit extends Cubit<EditorState> {
     final extras = [for (final e in _d.els) if (!e.fromTemplate) e];
     final base = [
       for (final e in template.els)
-        e.copyWith(locked: !e.isText, fromTemplate: true)
+        e.copyWith(
+          locked: template.hasVideo ? false : !e.isText,
+          fromTemplate: true,
+        )
     ];
     emit(state.copyWith(
       design: _d.copyWith(
           bg: template.bg,
           bi: template.bi,
           biPath: template.biPath,
+          videoPath: template.videoPath,
           sourceId: template.id,
           clearBi: template.bi == null && template.biPath == null,
+          clearVideo: !template.hasVideo,
           els: [...base, ...extras]),
       selected: -1,
+      tool: state.tool,
     ));
   }
 

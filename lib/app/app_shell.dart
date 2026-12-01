@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -29,23 +28,6 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  Timer? _splashTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    // The splash dismisses itself after 3 seconds (or on tap).
-    _splashTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted) context.read<NavCubit>().dismissSplash();
-    });
-  }
-
-  @override
-  void dispose() {
-    _splashTimer?.cancel();
-    super.dispose();
-  }
-
   void _onBack(NavState nav) {
     final cubit = context.read<NavCubit>();
     if (nav.splash) {
@@ -75,22 +57,24 @@ class _AppShellState extends State<AppShell> {
 
     final phone = _Phone(nav: nav);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: (context.isDark
+      value: (nav.splash || context.isDark
               ? SystemUiOverlayStyle.light
               : SystemUiOverlayStyle.dark)
           .copyWith(
               statusBarColor: Colors.transparent,
-              systemNavigationBarColor: pal.bd),
+              systemNavigationBarColor: nav.splash ? Colors.black : pal.bd),
       child: PopScope(
         canPop: atRoot,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _onBack(nav);
         },
         child: Scaffold(
-          backgroundColor: pal.bd,
+          backgroundColor: nav.splash ? Colors.black : pal.bd,
           body: LayoutBuilder(builder: (context, c) {
             final framed = c.maxWidth >= 500;
-            if (!framed) return SafeArea(child: phone);
+            if (!framed) {
+              return nav.splash ? phone : SafeArea(child: phone);
+            }
             final h = (c.maxHeight - 32).clamp(0.0, 860.0);
             return Center(
               child: Container(

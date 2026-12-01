@@ -238,14 +238,39 @@ class DesignBadge extends StatelessWidget {
 
 /// A design thumbnail with its badge (`th(d)` + `bdg(d)`).
 class BadgedThumb extends StatelessWidget {
-  const BadgedThumb(this.design, {super.key});
+  const BadgedThumb(this.design, {super.key, this.playVideo = false});
 
   final DesignModel design;
+  final bool playVideo;
 
   @override
   Widget build(BuildContext context) => Stack(children: [
-        DesignCanvas(design: design),
+        DesignCanvas(
+          design: design,
+          playVideo: playVideo,
+          showVideoControls: playVideo,
+        ),
         Positioned(top: 8, left: 8, child: DesignBadge(design)),
+        if (design.hasVideo && !playVideo)
+          Positioned(
+            top: 8,
+            right: 8,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color.fromRGBO(0, 0, 0, .65),
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: const Text(
+                '▶ Video',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: kBold,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
       ]);
 }
 

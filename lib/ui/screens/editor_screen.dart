@@ -15,6 +15,7 @@ import '../widgets/font_picker.dart';
 import '../widgets/kit.dart';
 import '../widgets/stage.dart';
 import '../widgets/synced_fields.dart';
+import '../widgets/layers_panel.dart';
 
 Future<void> _pickGalleryImage(
     BuildContext context, void Function(Uint8List bytes) onPicked) async {
@@ -32,21 +33,36 @@ Future<void> _pickGalleryImage(
 }
 
 /// `ED()`: the design editor.
-class EditorScreen extends StatelessWidget {
+class EditorScreen extends StatefulWidget {
   const EditorScreen({super.key});
+
+  @override
+  State<EditorScreen> createState() => _EditorScreenState();
+}
+
+class _EditorScreenState extends State<EditorScreen> {
+  final VideoPlayhead _playhead = VideoPlayhead();
+
+  @override
+  void dispose() {
+    _playhead.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<EditorCubit, EditorState>(builder: (context, st) {
       if (st.design == null) return const SizedBox();
       return LayoutBuilder(
-        builder: (context, c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        builder: (context, c) =>
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _EditorHeader(st),
-          Expanded(child: _EditorStage(st)),
+          Expanded(child: _EditorStage(st, playhead: _playhead)),
           if (st.selected >= 0)
-            _PropertyPanel(st, maxHeight: c.maxHeight * .4)
+            _PropertyPanel(st,
+                playhead: _playhead, maxHeight: c.maxHeight * .44)
           else if (st.tool != null)
-            _ToolPanel(st),
+            _ToolPanel(st, playhead: _playhead, maxHeight: c.maxHeight * .44),
           _ToolBar(st),
         ]),
       );
@@ -62,26 +78,51 @@ class _EditorHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<EditorCubit>();
+    final video = st.design?.hasVideo == true;
     return ScreenHeader(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      gap: 6,
+      gap: video ? 4 : 6,
       children: [
         IconBox(
+            compact: video,
             label: 'Back',
             onTap: context.read<NavCubit>().back,
             child: const Text('←')),
         const Spacer(),
         IconBox(
+            compact: video,
             label: 'Undo',
             dim: !st.canUndo,
             onTap: cubit.undo,
             child: const Text('↶')),
         IconBox(
+            compact: video,
             label: 'Redo',
             dim: !st.canRedo,
             onTap: cubit.redo,
             child: const Text('↷')),
+        if (video) ...[
+          IconBox(
+            compact: true,
+            label: st.videoPaused ? 'Play video' : 'Pause video',
+            onTap: cubit.toggleVideoPlayback,
+            child: Icon(
+              st.videoPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+              size: 18,
+            ),
+          ),
+          IconBox(
+            compact: true,
+            label: st.videoMuted ? 'Unmute video' : 'Mute video',
+            onTap: cubit.toggleVideoMute,
+            child: Icon(
+              st.videoMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+              size: 18,
+            ),
+          ),
+        ],
         IconBox(
+            compact: video,
             label: 'Preview',
             onTap: () => context.read<NavCubit>().go(AppView.preview),
             child: const Text('👁')),
@@ -93,9 +134,10 @@ class _EditorHeader extends StatelessWidget {
 }
 
 class _EditorStage extends StatefulWidget {
-  const _EditorStage(this.st);
+  const _EditorStage(this.st, {required this.playhead});
 
   final EditorState st;
+  final VideoPlayhead playhead;
 
   @override
   State<_EditorStage> createState() => _EditorStageState();
@@ -147,7 +189,12 @@ class _EditorStageState extends State<_EditorStage> {
               design: st.design!,
               selected: st.selected,
               guide: st.guide,
-              clip: false),
+              clip: false,
+              playVideo: true,
+              videoPaused: st.videoPaused,
+              videoMuted: st.videoMuted,
+              playhead: widget.playhead,
+              showAllLayers: true),
           if (st.removingBackground)
             Positioned.fill(
               child: Container(
@@ -179,12 +226,16 @@ class _ToolBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pal = context.pal;
+    final tools = [
+      ..._tools,
+      (EditorTool.layers, '☰', 'Layers'),
+    ];
     return Container(
       padding: const EdgeInsets.only(top: 6, bottom: 10),
       decoration: BoxDecoration(
           color: pal.c, border: Border(top: BorderSide(color: pal.ln))),
       child: Row(children: [
-        for (final t in _tools)
+        for (final t in tools)
           Expanded(
             child: Tap(
               onTap: () => context.read<EditorCubit>().setTool(t.$1),
@@ -219,9 +270,11 @@ class _ToolBar extends StatelessWidget {
 }
 
 class _ToolPanel extends StatelessWidget {
-  const _ToolPanel(this.st);
+  const _ToolPanel(this.st, {required this.playhead, required this.maxHeight});
 
   final EditorState st;
+  final VideoPlayhead playhead;
+  final double maxHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -270,12 +323,20 @@ class _ToolPanel extends StatelessWidget {
           AssetCell('▬',
               fontSize: 24, onTap: () => cubit.addElement(NewElements.bar)),
         ]);
+      case EditorTool.layers:
+        body = LayersPanel(
+          st: st,
+          playhead: playhead,
+          maxHeight: maxHeight,
+        );
       case EditorTool.background:
         // Background tool removed from the toolbar.
         body = const SizedBox.shrink();
     }
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: st.tool == EditorTool.layers
+          ? EdgeInsets.zero
+          : const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
           color: pal.c, border: Border(top: BorderSide(color: pal.ln))),
       child: body,
@@ -284,9 +345,14 @@ class _ToolPanel extends StatelessWidget {
 }
 
 class _PropertyPanel extends StatelessWidget {
-  const _PropertyPanel(this.st, {required this.maxHeight});
+  const _PropertyPanel(
+    this.st, {
+    required this.playhead,
+    required this.maxHeight,
+  });
 
   final EditorState st;
+  final VideoPlayhead playhead;
   final double maxHeight;
 
   @override
@@ -378,6 +444,14 @@ class _PropertyPanel extends StatelessWidget {
                   max: 50,
                   onChanged: (v) => cubit.slide(corner: v)),
             ],
+          ],
+          if (st.design?.hasVideo == true) ...[
+            const FieldLabel('Video Timing'),
+            ElementTimingFields(
+              element: e,
+              playhead: playhead,
+              onUpdate: cubit.updateSelected,
+            ),
           ],
           const FieldLabel('Rotate'),
           ThemedSlider(

@@ -62,6 +62,7 @@ class CommitField extends StatefulWidget {
     super.key,
     required this.value,
     required this.onCommit,
+    this.hint,
     this.keyboardType,
     this.suffix,
     this.textAlign = TextAlign.start,
@@ -69,6 +70,7 @@ class CommitField extends StatefulWidget {
 
   final String value;
   final ValueChanged<String> onCommit;
+  final String? hint;
   final TextInputType? keyboardType;
   final Widget? suffix;
   final TextAlign textAlign;
@@ -110,6 +112,7 @@ class _CommitFieldState extends State<CommitField> {
   Widget build(BuildContext context) => AppField(
         controller: _c,
         focusNode: _focus,
+        hint: widget.hint,
         keyboardType: widget.keyboardType,
         textAlign: widget.textAlign,
         suffix: widget.suffix,

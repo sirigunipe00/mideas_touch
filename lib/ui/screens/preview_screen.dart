@@ -49,7 +49,11 @@ class PreviewScreen extends StatelessWidget {
                 : Stage(
                     checkerboard: false,
                     canvasRadius: 8,
-                    builder: (_, __) => DesignCanvas(design: design),
+                    builder: (_, __) => DesignCanvas(
+                      design: design,
+                      playVideo: true,
+                      showVideoControls: true,
+                    ),
                   ),
           ),
         ]),

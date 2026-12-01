@@ -105,11 +105,13 @@ class IconBox extends StatelessWidget {
     this.foreground,
     this.borderless = false,
     this.label,
+    this.compact = false,
   });
 
   final Widget child;
   final VoidCallback? onTap;
   final bool on;
+  final bool compact;
   final bool dim;
   final Color? background;
   final Color? foreground;
@@ -125,9 +127,10 @@ class IconBox extends StatelessWidget {
         onTap: onTap,
         label: label,
         child: Container(
-          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          constraints:
+              BoxConstraints(minWidth: compact ? 34 : 40, minHeight: 40),
           height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 8),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: background ?? (on ? pal.pl2 : pal.c),

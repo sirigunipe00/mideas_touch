@@ -401,11 +401,12 @@ class AppController {
       }
       return;
     }
-    // Customers can edit the template's text and add their own layers.
-    // Background, shapes and pictures of the template stay frozen.
+    // For video templates, layers are not baked into the video so customers
+    // can edit all existing texts and elements. For static image templates,
+    // only text is editable while baked background shapes/images stay frozen.
     final baseEls = [
       for (final e in d.els)
-        e.copyWith(locked: !e.isText, fromTemplate: true)
+        e.copyWith(locked: d.hasVideo ? false : !e.isText, fromTemplate: true)
     ];
     editor.open(
       d.copyWith(

@@ -5,6 +5,8 @@ enum ElementKind { text, shape, image }
 
 enum ShapeStyle { rect, ellipse, pill }
 
+enum TextReveal { none, typewriter, words, fade }
+
 /// One layer on a design canvas (the artifact's `{k:"t"|"s"|"i", ...}`).
 ///
 /// All geometry is expressed in percent of the (square) canvas, exactly as in
@@ -36,6 +38,10 @@ class DesignElement {
     this.locked = false,
     /// Part of the published template (not added by the customer).
     this.fromTemplate = false,
+    /// Video timing for text layers (seconds into the video; 0 = from start / no end).
+    this.startSeconds = 0,
+    this.endSeconds = 0,
+    this.reveal = TextReveal.none,
     this.emoji = '',
     this.photo = false,
     this.image,
@@ -118,6 +124,9 @@ class DesignElement {
   final double corner;
   final bool locked;
   final bool fromTemplate;
+  final double startSeconds;
+  final double endSeconds;
+  final TextReveal reveal;
   final String emoji;
   final bool photo;
 
@@ -127,6 +136,10 @@ class DesignElement {
   bool get isText => kind == ElementKind.text;
   bool get isShape => kind == ElementKind.shape;
   bool get isImage => kind == ElementKind.image;
+  bool get isTimed =>
+      startSeconds > 0 ||
+      endSeconds > 0 ||
+      (isText && reveal != TextReveal.none);
 
   int get lineCount => text.split('\n').length;
 
@@ -162,6 +175,9 @@ class DesignElement {
     double? corner,
     bool? locked,
     bool? fromTemplate,
+    double? startSeconds,
+    double? endSeconds,
+    TextReveal? reveal,
     String? emoji,
     bool? photo,
     Uint8List? image,
@@ -187,6 +203,9 @@ class DesignElement {
       corner: corner ?? this.corner,
       locked: locked ?? this.locked,
       fromTemplate: fromTemplate ?? this.fromTemplate,
+      startSeconds: startSeconds ?? this.startSeconds,
+      endSeconds: endSeconds ?? this.endSeconds,
+      reveal: reveal ?? this.reveal,
       emoji: emoji ?? this.emoji,
       photo: photo ?? this.photo,
       image: clearImage ? null : (image ?? this.image),
@@ -231,6 +250,9 @@ class DesignElement {
         'corner': corner,
         'locked': locked,
         'fromTemplate': fromTemplate,
+        if (startSeconds > 0) 'startSeconds': startSeconds,
+        if (endSeconds > 0) 'endSeconds': endSeconds,
+        if (reveal != TextReveal.none) 'reveal': reveal.name,
         'emoji': emoji,
         'photo': photo,
       };
@@ -257,6 +279,9 @@ class DesignElement {
       corner: _num(j['corner'], 0),
       locked: j['locked'] == true,
       fromTemplate: j['fromTemplate'] == true,
+      startSeconds: _num(j['startSeconds'], 0),
+      endSeconds: _num(j['endSeconds'], 0),
+      reveal: TextReveal.values.asNameMap()[j['reveal']] ?? TextReveal.none,
       emoji: (j['emoji'] as String?) ?? '',
       photo: j['photo'] == true,
     );

@@ -32,6 +32,7 @@ DesignModel templateFromRow(Map<String, dynamic> r) {
     desc: (r['description'] as String?) ?? '',
     bg: [hex(r['bg_from'] as String), hex(r['bg_to'] as String)],
     biPath: r['background_image_path'] as String?,
+    videoPath: r['video_path'] as String?,
     by: (r['author_name'] as String?) ?? 'Studio Team',
     pm: r['is_premium'] == true,
     cost: _i(r['price_inr'] ?? 0),
@@ -58,6 +59,8 @@ DesignElement elementFromRow(Map<String, dynamic> r) {
             ShapeStyle.rect,
         locked: true,
         fromTemplate: true,
+        startSeconds: _n(r['start_seconds']),
+        endSeconds: _n(r['end_seconds']),
       );
     case 'image':
       return DesignElement(
@@ -70,6 +73,8 @@ DesignElement elementFromRow(Map<String, dynamic> r) {
         photo: r['is_photo'] == true,
         locked: true,
         fromTemplate: true,
+        startSeconds: _n(r['start_seconds']),
+        endSeconds: _n(r['end_seconds']),
       );
     default:
       return DesignElement(
@@ -88,6 +93,10 @@ DesignElement elementFromRow(Map<String, dynamic> r) {
         align: TextAlign.values.asNameMap()[r['text_align']] ??
             TextAlign.center,
         fromTemplate: true,
+        startSeconds: _n(r['start_seconds']),
+        endSeconds: _n(r['end_seconds']),
+        reveal: TextReveal.values.asNameMap()[r['text_animation']] ??
+            TextReveal.none,
       );
   }
 }
@@ -123,6 +132,7 @@ DesignModel userDesignFromRow(Map<String, dynamic> r, {DateTime? now}) {
     desc: (r['description'] as String?) ?? '',
     bg: [hex(r['bg_from'] as String), hex(r['bg_to'] as String)],
     biPath: r['background_image_path'] as String?,
+    videoPath: r['video_path'] as String?,
     sourceId: r['source_template_id'] == null ? null : _i(r['source_template_id']),
     status: (r['status'] as String?) ?? 'Draft',
     mod: updated == null ? '' : formatModified(updated, now ?? DateTime.now()),
@@ -144,6 +154,7 @@ Map<String, Object?> userDesignToRow(DesignModel d, String userId) => {
       'bg_from': colorHex(d.bg.first),
       'bg_to': colorHex(d.bg.last),
       'background_image_path': d.biPath,
+      'video_path': d.videoPath,
       'elements': [for (final e in d.els) e.toJson()],
       'status': d.status == 'Completed' ? 'Completed' : 'Draft',
     };

@@ -277,7 +277,7 @@ class _UnlockContent extends StatelessWidget {
       SheetText(
           'This uses 1 coin. Balance: $coins → ${coins - 1}. You can reuse this design anytime on your account.'),
       const SizedBox(height: 10),
-      AppButton('Unlock & Customise', wide: true, onTap: context.app.unlock),
+      AppButton('Unlock & Edit', wide: true, onTap: context.app.unlock),
       const SizedBox(height: 8),
       AppButton('Not now',
           style: BtnStyle.ghost,

@@ -40,8 +40,8 @@ class SupabaseCatalogRepository implements CatalogRepository {
             'tag,title,body,button_label,tag_hi,title_hi,body_hi,button_label_hi,action,color_from,color_to,is_dark'),
         _table(
             'templates',
-            'id,name,description,bg_from,bg_to,background_image_path,author_name,'
-                'is_premium,price_inr,categories(name),template_elements(*)'),
+            'id,name,description,bg_from,bg_to,background_image_path,video_path,'
+                'author_name,is_premium,price_inr,categories(name),template_elements(*)'),
       ]);
       return CatalogData(
         categories: [for (final r in results[0]) r['name'] as String],

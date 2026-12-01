@@ -35,7 +35,7 @@ class TemplateDetailScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(20), boxShadow: pal.sh),
                 clipBehavior: Clip.antiAlias,
-                child: BadgedThumb(d),
+                child: BadgedThumb(d, playVideo: true),
               ),
               const SizedBox(height: 14),
               Padding(
@@ -60,7 +60,7 @@ class TemplateDetailScreen extends StatelessWidget {
                 child: Row(children: [
                   Expanded(
                     child: AppButton(
-                      locked ? '🪙 Customise · 1 coin' : settings.t('cust'),
+                      locked ? '🪙 Edit · 1 coin' : settings.t('cust'),
                       wide: true,
                       onTap: () => context.app.use(d.id),
                     ),

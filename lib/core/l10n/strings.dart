@@ -18,7 +18,7 @@ class Strings {
       'tag': 'Create. Customize. Share.',
       'save': 'Save',
       'prev': 'Preview',
-      'cust': 'Edit - 1 Coin',
+      'cust': 'Edit',
       'sbi': 'Search by Image',
       'cat': 'Categories',
       'exp': 'Export JPG',
